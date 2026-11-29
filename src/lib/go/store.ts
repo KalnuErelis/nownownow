@@ -1,4 +1,5 @@
 import { AFFILIATE_LINKS_BY_SLUG } from "@/data/affiliate-links";
+import type { GoEnv } from "@/env";
 import type { Classification } from "@/lib/go/classify";
 import {
   aggregateStats,
@@ -19,7 +20,7 @@ interface RedisConfig {
   token: string;
 }
 
-export function redisConfigFromEnv(env: Record<string, string | undefined>): RedisConfig | null {
+export function redisConfigFromEnv(env: GoEnv): RedisConfig | null {
   const url = (env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || "").trim().replace(/\/$/, "");
   const token = (env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || "").trim();
   if (!url.startsWith("https://") || !token) {
@@ -60,9 +61,9 @@ export async function logGoHit(input: {
   slug: string;
   classification: Classification;
   now?: Date;
-  env?: Record<string, string | undefined>;
+  env: GoEnv;
 }): Promise<void> {
-  const env = input.env ?? process.env;
+  const env = input.env;
   const config = redisConfigFromEnv(env);
   if (!config) {
     return;
@@ -108,8 +109,8 @@ export interface GoStatsBody {
 
 export async function readGoStats(
   days: number,
-  now = new Date(),
-  env: Record<string, string | undefined> = process.env
+  env: GoEnv,
+  now = new Date()
 ): Promise<GoStatsBody> {
   const dates = utcDayRange(days, now);
   const base = {

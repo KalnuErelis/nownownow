@@ -16,8 +16,9 @@ function json(body: unknown, status: number, extraHeaders: Record<string, string
   });
 }
 
-export const GET: APIRoute = async ({ request, url }) => {
-  if (authorizeStats(request.headers.get("authorization"), process.env.GO_STATS_TOKEN) !== "ok") {
+export const GET: APIRoute = async ({ request, url, locals }) => {
+  const env = locals.runtime.env;
+  if (authorizeStats(request.headers.get("authorization"), env.GO_STATS_TOKEN) !== "ok") {
     return json({ error: "unauthorized" }, 401, { "WWW-Authenticate": "Bearer" });
   }
 
@@ -27,7 +28,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   }
 
   try {
-    return json(await readGoStats(days), 200);
+    return json(await readGoStats(days, env), 200);
   } catch {
     return json({ error: "stats_unavailable" }, 503);
   }

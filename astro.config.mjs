@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import sitemap from "@astrojs/sitemap";
-import vercel from "@astrojs/vercel";
+import cloudflare from "@astrojs/cloudflare";
 
 // `@astrojs/sitemap` emits `sitemap-index.xml` plus `sitemap-0.xml`.
 // Crawlers that request the conventional `/sitemap.xml` path get the same index.
@@ -24,7 +24,10 @@ export default defineConfig({
   site: "https://kadunas.com",
   output: "static",
   // On-demand /go and /api routes. The rest of the site stays prerendered.
-  adapter: vercel(),
+  adapter: cloudflare({
+    imageService: "compile",
+    workerEntryPoint: { path: "./src/worker.ts" }
+  }),
   integrations: [
     sitemap({
       filter: (page) => !page.includes("/go/") && !page.includes("/api/")

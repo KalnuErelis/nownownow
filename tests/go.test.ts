@@ -5,12 +5,13 @@ import { AFFILIATE_LINKS, getAffiliateLink } from "../src/data/affiliate-links";
 import { TOOLS, getToolBySlug } from "../src/data/tools";
 import { classifyClick, classifyRequest } from "../src/lib/go/classify";
 import { resolveGoDestination } from "../src/lib/go/destination";
-import { readGoStats } from "../src/lib/go/store";
+import { logGoHit, readGoStats, redisConfigFromEnv } from "../src/lib/go/store";
 import {
   DEDUPE_WINDOW_SECONDS,
   aggregateStats,
   authorizeStats,
   buildLogCommand,
+  clientIp,
   countryCode,
   parseDays,
   parseHash,
@@ -225,8 +226,25 @@ describe("click log", () => {
       "x-forwarded-for": "203.0.113.9, 10.0.0.1"
     });
     assert.equal(countryCode(headers), "LT");
+    assert.equal(clientIp(headers), "203.0.113.9");
     assert.equal(countryCode(new Headers({ "cf-ipcountry": "XX" })), null);
     assert.equal(countryCode(new Headers({ "x-vercel-ip-country": "T1" })), null);
+  });
+
+  it("prefers Cloudflare's visitor IP and country over forwarding headers", () => {
+    const headers = new Headers({
+      "cf-connecting-ip": "2001:db8::1",
+      "cf-ipcountry": "us",
+      "x-forwarded-for": "203.0.113.9, 10.0.0.1",
+      "x-real-ip": "192.0.2.1",
+      "x-vercel-ip-country": "LT"
+    });
+    assert.equal(clientIp(headers), "2001:db8::1");
+    assert.equal(countryCode(headers), "US");
+    headers.set("cf-ipcountry", "XX");
+    assert.equal(countryCode(headers), null);
+    assert.equal(clientIp(new Headers({ "x-real-ip": "192.0.2.1" })), "192.0.2.1");
+    assert.equal(clientIp(new Headers()), null);
   });
 });
 
@@ -279,8 +297,53 @@ describe("stats query", () => {
 });
 
 describe("storage", () => {
-  it("skips logging and returns an empty stats payload when Redis is not configured", async () => {
-    const stats = await readGoStats(3, new Date("2026-10-30T12:00:00.000Z"), {});
+  it("requires an HTTPS Redis URL and token and prefers Upstash over the KV aliases", () => {
+    const aliases = { KV_REST_API_URL: "https://kv.example/", KV_REST_API_TOKEN: "kv-token" };
+    assert.deepEqual(redisConfigFromEnv(aliases), { url: "https://kv.example", token: "kv-token" });
+    assert.deepEqual(redisConfigFromEnv({
+      ...aliases,
+      UPSTASH_REDIS_REST_URL: "https://upstash.example/",
+      UPSTASH_REDIS_REST_TOKEN: "upstash-token"
+    }), { url: "https://upstash.example", token: "upstash-token" });
+    assert.equal(redisConfigFromEnv({ KV_REST_API_URL: aliases.KV_REST_API_URL }), null);
+    assert.equal(redisConfigFromEnv({ KV_REST_API_TOKEN: aliases.KV_REST_API_TOKEN }), null);
+    assert.equal(redisConfigFromEnv({ ...aliases, KV_REST_API_URL: "http://kv.example" }), null);
+  });
+
+  it("uses the injected Redis credentials and salt when recording a hit", async (t) => {
+    const ip = "203.0.113.9";
+    const request = new Request("https://kadunas.com/go/lemlist", {
+      headers: { "cf-connecting-ip": ip, "user-agent": CHROME }
+    });
+    const redis = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+      assert.equal(url, "https://redis.example");
+      assert.equal(new Headers(init.headers).get("authorization"), "Bearer redis-token");
+      const body = String(init.body);
+      assert.ok(body.includes(visitorHash(ip, CHROME, "click-salt")));
+      assert.ok(!body.includes(ip));
+      return Response.json({ result: 1 });
+    });
+    await logGoHit({
+      request,
+      slug: "lemlist",
+      classification: classifyRequest(request),
+      env: {
+        UPSTASH_REDIS_REST_URL: "https://redis.example",
+        UPSTASH_REDIS_REST_TOKEN: "redis-token",
+        GO_CLICK_SALT: "click-salt"
+      }
+    });
+    assert.equal(redis.mock.callCount(), 1);
+  });
+
+  it("skips logging and returns an empty stats payload when Redis is not configured", async (t) => {
+    const redis = t.mock.method(globalThis, "fetch", () => {
+      throw new Error("unexpected Redis request");
+    });
+    const request = new Request("https://kadunas.com/go/lemlist");
+    await logGoHit({ request, slug: "lemlist", classification: classifyRequest(request), env: {} });
+    const stats = await readGoStats(3, {}, new Date("2026-10-30T12:00:00.000Z"));
+    assert.equal(redis.mock.callCount(), 0);
     assert.equal(stats.logging, false);
     assert.deepEqual(stats.totals, { human: 0, bot: 0 });
     assert.deepEqual(stats.rows, []);

@@ -5,11 +5,12 @@ import { logGoHit } from "@/lib/go/store";
 
 export const prerender = false;
 
-export const ALL: APIRoute = async ({ request, params }) => {
+export const ALL: APIRoute = async ({ request, params, locals }) => {
   const destination = resolveGoDestination(params.slug);
   try {
     await logGoHit({
       request,
+      env: locals.runtime.env,
       slug: destination.slug,
       classification: classifyRequest(request)
     });

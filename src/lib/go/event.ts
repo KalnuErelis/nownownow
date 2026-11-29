@@ -38,6 +38,11 @@ const SAME_SITE_HOSTS = new Set(["kadunas.com", "www.kadunas.com", "localhost", 
 const UNKNOWN_COUNTRIES = new Set(["XX", "T1"]);
 
 export function clientIp(headers: Headers): string | null {
+  const connecting = headers.get("cf-connecting-ip")?.trim();
+  if (connecting) {
+    return connecting;
+  }
+
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim() ?? "";
@@ -72,7 +77,7 @@ export function referrerPath(referer: string | null): string | null {
 }
 
 export function countryCode(headers: Headers): string | null {
-  const raw = headers.get("x-vercel-ip-country") || headers.get("cf-ipcountry");
+  const raw = headers.get("cf-ipcountry") || headers.get("x-vercel-ip-country");
   if (!raw) {
     return null;
   }
