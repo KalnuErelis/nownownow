@@ -26,6 +26,15 @@ async function mockRemoteImages(page: Page) {
   });
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.route("https://www.googletagmanager.com/**", async (route) => {
+    await route.fulfill({
+      contentType: "application/javascript",
+      body: ""
+    });
+  });
+});
+
 test("exposes feed discovery and a real RSS endpoint", async ({ page, request }) => {
   await mockRemoteImages(page);
   await page.goto("/");

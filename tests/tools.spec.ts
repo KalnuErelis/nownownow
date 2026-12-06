@@ -16,6 +16,12 @@ const coldEmail = getCategoryById("cold-email");
 const lemlist = getToolBySlug("lemlist");
 const smartlead = getToolBySlug("smartlead");
 
+test.beforeEach(async ({ page }) => {
+  await page.route("https://www.googletagmanager.com/**", async (route) => {
+    await route.fulfill({ contentType: "application/javascript", body: "" });
+  });
+});
+
 test("keeps private affiliate-sheet fields out of published tool records", () => {
   const source = readFileSync(new URL("../src/data/tools.ts", import.meta.url), "utf8");
   const published = JSON.stringify({
@@ -116,4 +122,46 @@ test("has no axe violations on the tools directory", async ({ page }) => {
   await page.goto(coldEmail.href);
   const categoryResults = await new AxeBuilder({ page }).analyze();
   expect(categoryResults.violations).toEqual([]);
+});
+
+test("loads GA4 async and sends affiliate_click with link_url only for affiliate or partner links", async ({ page }) => {
+  await page.goto(COMPARISON.href);
+
+  const gaScript = page.locator('script[src="https://www.googletagmanager.com/gtag/js?id=G-4KV8MWH4SB"]');
+  await expect(gaScript).toHaveCount(1);
+  expect(await gaScript.evaluate((el) => (el as HTMLScriptElement).async)).toBe(true);
+
+  await page.evaluate(() => {
+    document.addEventListener("click", (event) => event.preventDefault());
+    const container = document.createElement("div");
+    container.innerHTML = [
+      '<a id="test-treg" href="https://treg.to/mcp/">Treg MCP</a>',
+      '<a id="test-broker" href="https://www.trading212.com/invite/TEST123">Broker invite</a>',
+      '<a id="test-ref" href="https://example.com/signup?ref=jaunius">Ref link</a>',
+      '<a id="test-plain" href="https://example.com/docs">Plain external</a>'
+    ].join("");
+    document.body.appendChild(container);
+  });
+
+  await page.locator('a[href="https://instantly.ai"]').click();
+  await page.locator("#test-plain").click();
+  await page.locator(`a[href="${smartlead.outboundHref}"]`).click();
+  await page.locator("#test-treg").click();
+  await page.locator("#test-broker").click();
+  await page.locator("#test-ref").click();
+
+  const affiliateEvents = await page.evaluate(() => {
+    const layer = (window as unknown as { dataLayer?: ArrayLike<unknown>[] }).dataLayer ?? [];
+    return layer
+      .map((entry) => Array.from(entry))
+      .filter((entry) => entry[0] === "event" && entry[1] === "affiliate_click");
+  });
+
+  const origin = new URL(page.url()).origin;
+  expect(affiliateEvents).toEqual([
+    ["event", "affiliate_click", { link_url: `${origin}${smartlead.outboundHref}`, transport_type: "beacon" }],
+    ["event", "affiliate_click", { link_url: "https://treg.to/mcp/", transport_type: "beacon" }],
+    ["event", "affiliate_click", { link_url: "https://www.trading212.com/invite/TEST123", transport_type: "beacon" }],
+    ["event", "affiliate_click", { link_url: "https://example.com/signup?ref=jaunius", transport_type: "beacon" }]
+  ]);
 });

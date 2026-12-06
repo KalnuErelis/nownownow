@@ -38,7 +38,9 @@ describe("built Cloudflare Worker", () => {
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type"), /^text\/html\b/);
     assertDiscovery(response.headers);
-    assert.match(await response.text(), /static\.cloudflareinsights\.com\/beacon\.min\.js/);
+    const html = await response.text();
+    assert.match(html, /static\.cloudflareinsights\.com\/beacon\.min\.js/);
+    assert.match(html, /googletagmanager\.com\/gtag\/js\?id=G-4KV8MWH4SB/);
   });
 
   it("negotiates the main content as Markdown with metadata and working links", async () => {
@@ -52,7 +54,7 @@ describe("built Cloudflare Worker", () => {
     assert.match(body, /^description: .*Background, trajectory, and working style of Jaunius Kadunas\./m);
     assert.match(body, /^# About$/m);
     assert.match(body, /\[GitHub\]\(https:\/\/github\.com\//);
-    assert.doesNotMatch(body, /static\.cloudflareinsights\.com|<script\b/);
+    assert.doesNotMatch(body, /static\.cloudflareinsights\.com|googletagmanager\.com|<script\b/);
     assert.equal(Number(response.headers.get("x-markdown-tokens")), Math.ceil(body.length / 4));
   });
 
