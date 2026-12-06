@@ -91,6 +91,13 @@ async function mockAboutRemoteAssets(page: Page) {
       body: MOCK_ACTIVITY_SVG
     });
   });
+
+  await page.route("https://www.googletagmanager.com/**", async (route) => {
+    await route.fulfill({
+      contentType: "application/javascript",
+      body: ""
+    });
+  });
 }
 
 async function openAbout(page: Page) {

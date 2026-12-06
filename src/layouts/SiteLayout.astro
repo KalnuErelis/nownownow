@@ -71,6 +71,60 @@ const schemaPayloads = Array.isArray(schema) ? schema : schema ? [schema] : [];
     <ClientRouter />
     <script is:inline src="/toggle-theme.js"></script>
     <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "2aed2f9f70de4f678a2ec227ee92e068"}'></script>
+    <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-4KV8MWH4SB"></script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-4KV8MWH4SB');
+
+      (() => {
+        const AFFILIATE_PARAMS = /^(?:ref|via|fpr|fp_ref|refby|fmreferral|referral|aff|affiliate|affiliate_id|partner|pc|atp|tap_a|tap_s|deal|red|sa|_get|_by|invite)$/i;
+        const AFFILIATE_HOSTS = /(?:^|\.)(?:treg\.to|partnerlinks\.io|cello\.so|waal\.ink|ibkr\.com)$/i;
+        const AFFILIATE_PATHS = /\/(?:referral|invite|invite_from|partner|affiliates?)(?:\/|$)/i;
+
+        function getAffiliateUrl(anchor) {
+          const rawHref = anchor.getAttribute('href');
+          if (!rawHref) return null;
+          let url;
+          try {
+            url = new URL(rawHref, location.href);
+          } catch {
+            return null;
+          }
+          if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+          if (url.origin === location.origin) {
+            return /^\/go\/[^/]+/.test(url.pathname) ? url.href : null;
+          }
+          const rel = anchor.getAttribute('rel') || '';
+          if (
+            /\bsponsored\b/i.test(rel) ||
+            anchor.hasAttribute('data-affiliate') ||
+            AFFILIATE_HOSTS.test(url.hostname) ||
+            /^refer\./i.test(url.hostname) ||
+            AFFILIATE_PATHS.test(url.pathname)
+          ) {
+            return url.href;
+          }
+          for (const key of url.searchParams.keys()) {
+            if (AFFILIATE_PARAMS.test(key)) return url.href;
+          }
+          return null;
+        }
+
+        document.addEventListener('click', (event) => {
+          const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+          const anchor = target?.closest('a[href]');
+          if (!anchor) return;
+          const linkUrl = getAffiliateUrl(anchor);
+          if (!linkUrl) return;
+          gtag('event', 'affiliate_click', {
+            link_url: linkUrl,
+            transport_type: 'beacon'
+          });
+        });
+      })();
+    </script>
   </head>
   <body>
     <Header />
