@@ -34,6 +34,8 @@ describe("affiliate redirect targets", () => {
     assert.equal(lemlist.known, true);
     assert.equal(lemlist.location, "https://get.lemlist.com/jaunius");
 
+    assert.equal(resolveGoDestination("treg").location, "https://go.treg.to/jaunius");
+
     const warmy = resolveGoDestination("WaRmY");
     assert.equal(warmy.location, "https://warmy.io?fpr=jaunius90");
 

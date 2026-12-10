@@ -43,7 +43,7 @@ EXTRAS = [
         "slug": "treg",
         "tool": "treg.to",
         "category": "Data APIs",
-        "url": "https://treg.to/?ref=jaunius-bpndr",
+        "url": "https://go.treg.to/jaunius",
         "sheet_row": None,
     },
 ]

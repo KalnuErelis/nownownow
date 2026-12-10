@@ -540,7 +540,7 @@ const TOOL_INPUTS: readonly ToolInput[] = [
       "A found email is the provider's best match and still needs verifying before a send.",
       "It is a layer for AI agents, not a point-and-click app or a sequencer."
     ],
-    affiliateUrl: "https://treg.to/?ref=jaunius-bpndr",
+    affiliateUrl: "https://go.treg.to/jaunius",
     homepage: "https://treg.to",
     pricing:
       "Pay per call from a prepaid team balance. The price is shown before each call, and Treg says it adds no markup. New verified accounts get $1.00 of free credit once. Calls on your own keys are not billed.",

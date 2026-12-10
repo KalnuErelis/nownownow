@@ -1162,7 +1162,7 @@ export const AFFILIATE_LINKS: readonly AffiliateLink[] = [
     slug: "treg",
     tool: "treg.to",
     category: "Data APIs",
-    url: "https://treg.to/?ref=jaunius-bpndr",
+    url: "https://go.treg.to/jaunius",
     sheetRow: null,
   }
 ];
